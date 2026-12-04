@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mis Tareas Diarias</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+  body {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .container {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    width: 100%;
+    max-width: 650px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    position: relative;
+  }
+  h1 { color: #333; margin-bottom: 5px; text-align: center; }
+  .subtitle { color: #888; text-align: center; margin-bottom: 20px; font-size: 14px; }
+
+  /* ===== INDICADOR DE GUARDADO ===== */
+  .save-indicator {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    font-size: 12px;
+    color: #4caf50;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.4s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .save-indicator.show { opacity: 1; }
+  .save-indicator.saving { color: #ff9800; }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-100px);
+    background: #4caf50;
+    color: white;
+    padding: 14px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { background: #f44336; }
+  .toast.info { background: #2196f3; }
+
+  /* ===== BOTONES SUPERIORES ===== */
+  .top-actions { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+  .notif-btn {
+    flex: 1;
+    background: #ff9800;
+    min-width: 140px;
+  }
+  .notif-btn:hover { background: #e68900; }
+  .notif-btn.active { background: #4caf50; }
+
+  /* ===== INPUTS ===== */
+  .input-group { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  input[type="text"], input[type="time"], input[type="date"] {
+    padding: 12px;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    font-size: 15px;
+    outline: none;
+    transition: border 0.3s;
+    background: white;
+    color: #333;
+  }
+  input[type="text"] { flex: 1; min-width: 180px; }
+  input[type="time"] { width: 120px; }
+  input[type="date"] { width: 150px; }
+  input:focus { border-color: #667eea; }
+
+  button {
+    padding: 12px 20px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    transition: background 0.3s, transform 0.1s;
+  }
+  button:hover { background: #5568d3; }
+  button:active { transform: scale(0.97); }
+
+  /* ===== FILTROS DE FECHA ===== */
+  .filters {
+    display: flex;
+    gap: 8px;
+    margin: 15px 0;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-btn {
+    padding: 8px 14px;
+    background: #f0f0f5;
+    color: #555;
+    font-size: 13px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  .filter-btn:hover { background: #e0e0ea; color: #333; }
+  .filter-btn.active {
+    background: #667eea;
+    color: white;
+  }
+  .filters label { font-size: 13px; color: #888; margin-left: 5px; }
+
+  /* ===== LISTA DE TAREAS ===== */
+  ul { list-style: none; }
+  li {
+    background: #f7f7f9;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.3s;
+    border-left: 4px solid #667eea;
+  }
+  li.done { opacity: 0.6; text-decoration: line-through; border-left-color: #4caf50; }
+  li.urgent { border-left-color: #f44336; animation: pulse 1.5s infinite; }
+  @keyframes pulse {
+    0%, 100% { background: #f7f7f9; }
+    50% { background: #ffe5e5; }
+  }
+
+  li input[type="checkbox"] {
+    width: 20px; height: 20px; cursor: pointer; accent-color: #667eea;
+  }
+  .task-info { flex: 1; }
+  .task-text { font-size: 15px; color: #333; word-break: break-word; }
+  .task-meta { font-size: 12px; color: #888; margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .task-date { color: #667eea; font-weight: 600; }
+  .task-date.today { color: #4caf50; }
+  .task-date.overdue { color: #f44336; }
+
+  .delete-btn {
+    background: #f44336;
+    padding: 6px 10px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
+  .delete-btn:hover { background: #d32f2f; }
+
+  .empty { text-align: center; color: #aaa; padding: 30px; font-style: italic; }
+  .stats { text-align: center; color: #667eea; font-weight: 600; margin-bottom: 15px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- TOAST GLOBAL -->
+<div class="toast" id="toast">✅ Tarea guardada</div>
+
+<div class="container">
+  <div class="save-indicator" id="saveIndicator">💾 Guardado</div>
+
+  <h1>📋 Mis Tareas Diarias</h1>
+  <p class="subtitle">Programa, guarda y recibe recordatorios</p>
+
+  <div class="top-actions">
+    <button class="notif-btn" id="notifBtn">🔔 Activar notificaciones</button>
+  </div>
+
+  <!-- FORMULARIO -->
+  <div class="input-group">
+    <input type="text" id="taskInput" placeholder="¿Qué tarea necesitas recordar?">
+  </div>
+  <div class="input-group">
+    <input type="date" id="dateInput" title="Fecha de la tarea">
+    <input type="time" id="timeInput" title="Hora del recordatorio">
+    <button onclick="addTask()">+ Añadir</button>
+  </div>
+
+  <!-- FILTROS -->
+  <div class="filters">
+    <button class="filter-btn active" data-filter="today" onclick="setFilter('today', this)">Hoy</button>
+    <button class="filter-btn" data-filter="tomorrow" onclick="setFilter('tomorrow', this)">Mañana</button>
+    <button class="filter-btn" data-filter="all" onclick="setFilter('all', this)">Todas</button>
+    <label>| Otra fecha:</label>
+    <input type="date" id="filterDate" onchange="setFilter('custom', null)">
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <ul id="taskList"></ul>
+</div>
+
+<script>
+  // ===== ESTADO =====
+  let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+  let notifiedTasks = new Set();
+  let currentFilter = 'today';
+
+  // ===== UTILIDADES DE FECHA =====
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function tomorrowStr() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function formatDateNice(dateStr) {
+    if (!dateStr) return 'Sin fecha';
+    if (dateStr === todayStr()) return 'Hoy';
+    if (dateStr === tomorrowStr()) return 'Mañana';
+    const [y, m, d] = dateStr.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  // ===== TOAST + INDICADOR DE GUARDADO =====
+  let toastTimer;
+  function showToast(msg, type = 'success') {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = 'toast show' + (type !== 'success' ? ' ' + type : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 2200);
+  }
+
+  let indicatorTimer;
+  function showSaveIndicator() {
+    const ind = document.getElementById('saveIndicator');
+    ind.textContent = '💾 Guardado';
+    ind.classList.remove('saving');
+    ind.classList.add('show');
+    clearTimeout(indicatorTimer);
+    indicatorTimer = setTimeout(() => ind.classList.remove('show'), 1800);
+  }
+  function showSavingIndicator() {
+    const ind = document.getElementById('saveIndicator');
+    ind.textContent = '⏳ Guardando...';
+    ind.classList.add('show', 'saving');
+  }
+
+  // ===== GUARDAR CON AVISO =====
+  function saveTasks(showNotification = true) {
+    showSavingIndicator();
+    try {
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+      // Pequeña demora para que el usuario vea el "Guardando..."
+      setTimeout(() => {
+        showSaveIndicator();
+        if (showNotification) showToast('✅ Cambios guardados correctamente');
+      }, 300);
+      return true;
+    } catch (e) {
+      showToast('❌ Error al guardar', 'error');
+      return false;
+    }
+  }
+
+  // ===== INICIALIZAR =====
+  function init() {
+    const dateInput = document.getElementById('dateInput');
+    dateInput.value = todayStr();
+    document.getElementById('filterDate').value = todayStr();
+    renderTasks();
+    updateStats();
+  }
+  init();
+
+  // ===== NOTIFICACIONES =====
+  const notifBtn = document.getElementById('notifBtn');
+
+  function updateNotifButton() {
+    if (!('Notification' in window)) {
+      notifBtn.textContent = '⚠️ Sin soporte';
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      notifBtn.textContent = '✅ Notificaciones activas';
+      notifBtn.classList.add('active');
+    } else if (Notification.permission === 'denied') {
+      notifBtn.textContent = '⚠️ Bloqueadas en el navegador';
+    } else {
+      notifBtn.textContent = '🔔 Activar notificaciones';
+    }
+  }
+
+  notifBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      showToast('Tu navegador no soporta notificaciones', 'error');
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    updateNotifButton();
+    if (permission === 'granted') {
+      new Notification('¡Notificaciones activadas! 🎉', {
+        body: 'Recibirás recordatorios de tus tareas.',
+        icon: 'https://cdn-icons-png.flaticon.com/512/1827/1827392.png'
+      });
+      showToast('🔔 Notificaciones activadas');
+    } else {
+      showToast('Notificaciones no permitidas', 'error');
+    }
+  });
+  updateNotifButton();
+
+  // ===== AÑADIR TAREA =====
+  function addTask() {
+    const text = document.getElementById('taskInput').value.trim();
+    const date = document.getElementById('dateInput').value;
+    const time = document.getElementById('timeInput').value;
+
+    if (!text) {
+      showToast('✏️ Escribe una tarea primero', 'error');
+      document.getElementById('taskInput').focus();
+      return;
+    }
+    if (!date) {
+      showToast('📅 Elige una fecha', 'error');
+      return;
+    }
+
+    const task = {
+      id: Date.now(),
+      text: text,
+      date: date,
+      time: time || null,
+      done: false,
+      createdAt: new Date().toISOString()
+    };
+
+    tasks.push(task);
+    const ok = saveTasks();
+    if (ok) {
+      showToast('✅ Tarea añadida y guardada');
+      document.getElementById('taskInput').value = '';
+      document.getElementById('timeInput').value = '';
+      // Dejar la fecha para añadir más tareas del mismo día
+      renderTasks();
+      updateStats();
+      // Cambiar filtro a la fecha de la tarea añadida si aplica
+      if (currentFilter === 'today' && date !== todayStr()) {
+        setFilter('custom', null, date);
+      }
+    }
+  }
+
+  // Enter para añadir rápido
+  document.getElementById('taskInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  // ===== RENDERIZAR =====
+  function getFilteredTasks() {
+    let filtered;
+    if (currentFilter === 'today') {
+      filtered = tasks.filter(t => t.date === todayStr());
+    } else if (currentFilter === 'tomorrow') {
+      filtered = tasks.filter(t => t.date === tomorrowStr());
+    } else if (currentFilter === 'custom') {
+      const customDate = document.getElementById('filterDate').value;
+      filtered = tasks.filter(t => t.date === customDate);
+    } else {
+      filtered = [...tasks];
+    }
+
+    // Ordenar: pendientes primero, luego por hora/fecha
+    filtered.sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      if (a.time && b.time) return a.time.localeCompare(b.time);
+      if (a.time) return -1;
+      if (b.time) return 1;
+      return 0;
+    });
+    return filtered;
+  }
+
+  function renderTasks() {
+    const list = document.getElementById('taskList');
+    const filtered = getFilteredTasks();
+    list.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const label = currentFilter === 'today' ? 'hoy'
+                  : currentFilter === 'tomorrow' ? 'mañana'
+                  : currentFilter === 'custom' ? 'esta fecha' : '';
+      list.innerHTML = `<div class="empty">No tienes tareas ${label}. ¡Añade una arriba! ✨</div>`;
+      return;
+    }
+
+    filtered.forEach(task => {
+      const li = document.createElement('li');
+      if (task.done) li.classList.add('done');
+      if (!task.done && task.date === todayStr() && task.time && isUrgent(task.time)) {
+        li.classList.add('urgent');
+      }
+
+      // Clase de la fecha
+      let dateClass = '';
+      if (task.date < todayStr() && !task.done) dateClass = 'overdue';
+      else if (task.date === todayStr()) dateClass = 'today';
+
+      li.innerHTML = `
+        <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask(${task.id})">
+        <div class="task-info">
+          <div class="task-text">${escapeHtml(task.text)}</div>
+          <div class="task-meta">
+            <span class="task-date ${dateClass}">📅 ${formatDateNice(task.date)}</span>
+            ${task.time ? `<span>⏰ ${task.time}</span>` : '<span>📌 Sin hora</span>'}
+          </div>
+        </div>
+        <button class="delete-btn" onclick="deleteTask(${task.id})">🗑️</button>
+      `;
+      list.appendChild(li);
+    });
+  }
+
+  function isUrgent(time) {
+    if (!time) return false;
+    const now = new Date();
+    const [h, m] = time.split(':').map(Number);
+    const taskTime = new Date();
+    taskTime.setHours(h, m, 0, 0);
+    const diff = (taskTime - now) / 1000 / 60;
+    return diff >= 0 && diff <= 30;
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // ===== FILTROS =====
+  function setFilter(type, btn, customDate = null) {
+    currentFilter = type;
+    // Actualizar botones activos
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) {
+      btn.classList.add('active');
+    } else {
+      // Si es custom, activar el botón correspondiente según fecha
+      const fd = customDate || document.getElementById('filterDate').value;
+      if (fd === todayStr()) document.querySelector('[data-filter="today"]').classList.add('active');
+      else if (fd === tomorrowStr()) document.querySelector('[data-filter="tomorrow"]').classList.add('active');
+    }
+    if (customDate) document.getElementById('filterDate').value = customDate;
+    renderTasks();
+    updateStats();
+  }
+
+  // ===== TOGGLE / DELETE =====
+  function toggleTask(id) {
+    const task = tasks.find(t => t.id === id);
+    if (task) {
+      task.done = !task.done;
+      saveTasks();
+      renderTasks();
+      updateStats();
+      showToast(task.done ? '✅ Tarea completada' : '↩️ Tarea reactivada');
+    }
+  }
+
+  function deleteTask(id) {
+    if (!confirm('¿Eliminar esta tarea?')) return;
+    tasks = tasks.filter(t => t.id !== id);
+    notifiedTasks.delete(id);
+    saveTasks();
+    renderTasks();
+    updateStats();
+    showToast('🗑️ Tarea eliminada');
+  }
+
+  // ===== ESTADÍSTICAS =====
+  function updateStats() {
+    const filtered = getFilteredTasks();
+    const total = filtered.length;
+    const done = filtered.filter(t => t.done).length;
+    const pending = total - done;
+    const label = currentFilter === 'today' ? 'hoy'
+                : currentFilter === 'tomorrow' ? 'mañana'
+                : currentFilter === 'custom' ? 'esta fecha' : 'en total';
+    document.getElementById('stats').textContent =
+      total === 0 ? '' : `📊 ${label}: ${done} completadas · ${pending} pendientes`;
+  }
+
+  // ===== RECORDATORIOS (cada 30 seg) =====
+  function checkReminders() {
+    if (Notification.permission !== 'granted') return;
+    const now = new Date();
+    const currentTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const today = todayStr();
+
+    tasks.forEach(task => {
+      if (task.done || !task.time || notifiedTasks.has(task.id)) return;
+      if (task.date === today && task.time === currentTime) {
+        new Notification('⏰ ¡Hora de tu tarea!', {
+          body: task.text,
+          icon: 'https://cdn-icons-png.flaticon.com/512/1827/1827392.png',
+          tag: 'task-' + task.id,
+          requireInteraction: true
+        });
+        notifiedTasks.add(task.id);
+        showToast(`⏰ Recordatorio: ${task.text}`, 'info');
+        renderTasks();
+      }
+    });
+  }
+
+  setInterval(checkReminders, 30000);
+  checkReminders();
+
+  // ===== DETECTAR CAMBIOS NO GUARDADOS AL CERRAR =====
+  window.addEventListener('beforeunload', e => {
+    // Como guardamos al instante, no hace falta bloquear. Pero avisamos por si acaso.
+    // (Opcional: eliminar si no quieres el diálogo)
+  });
+</script>
+</body>
+</html>
